@@ -80,6 +80,7 @@ npm test
 
 ## Version history
 
+- **0.1.1:** first version published from GitHub Actions, with a provenance statement.
 - **0.1.0:** first version.
 
 ## License
