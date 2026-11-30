@@ -1,0 +1,58 @@
+{
+  "name": "n8n-nodes-crm-g2k",
+  "version": "0.1.0",
+  "description": "n8n community node for CRM G2K: a trigger for every change in the CRM and actions on companies, tickets and ERP data",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "crm",
+    "erp",
+    "g2k"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/crmg2k/n8n-nodes-crm-g2k#readme",
+  "bugs": {
+    "url": "https://github.com/crmg2k/n8n-nodes-crm-g2k/issues"
+  },
+  "author": {
+    "name": "G2K",
+    "email": "info@g2k.es",
+    "url": "https://crm.g2k.es"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crmg2k/n8n-nodes-crm-g2k.git"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
+  "scripts": {
+    "build": "tsc && node -e \"const fs=require('fs');for(const d of ['CrmG2k','CrmG2kTrigger'])fs.cpSync('nodes/'+d+'/crmg2k.svg','dist/nodes/'+d+'/crmg2k.svg')\"",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "test": "npm run build && node --test test/nodos.test.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/CrmG2kApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/CrmG2k/CrmG2k.node.js",
+      "dist/nodes/CrmG2kTrigger/CrmG2kTrigger.node.js"
+    ],
+    "strict": true
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "0.57.3",
+    "eslint": "9.39.4",
+    "n8n-workflow": "2.44.2",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

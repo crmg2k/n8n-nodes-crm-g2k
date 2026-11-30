@@ -1,0 +1,42 @@
+# Publishes the package to npm with a provenance statement when a version tag (for example 0.1.1) is pushed.
+# n8n requires community nodes submitted for verification to be published this way.
+#
+# Authentication: npm trusted publishing (OIDC), configured on npmjs.com in the package settings › Trusted Publisher
+# (GitHub Actions, owner crmg2k, repository n8n-nodes-crm-g2k, workflow publish.yml). No npm token is stored here.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing and provenance need npm 11.5.1 or later
+      - run: npm install -g npm@11.21.2
+
+      - run: npm ci
+
+      - name: The tag matches the version in package.json
+        run: test "$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+
+      - run: npm run lint
+
+      - run: npm test
+
+      - run: npm publish --provenance --access public
