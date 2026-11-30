@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-crm-g2k",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "n8n community node for CRM G2K: a trigger for every change in the CRM and actions on companies, tickets and ERP data",
   "keywords": [
     "n8n-community-node-package",

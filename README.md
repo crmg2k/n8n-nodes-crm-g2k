@@ -82,6 +82,7 @@ npm test
 
 ## Version history
 
+- **0.2.1:** each action names its resource (for example, Create or update ticket, Delete ERP product).
 - **0.2.0:** resource and operation structure, as in n8n's own nodes: Delete operations, Additional Fields, company list search, Get Many with Return All and Simplify, and the CRM G2K globe icon.
 - **0.1.1:** first version published from GitHub Actions, with a provenance statement.
 - **0.1.0:** first version.

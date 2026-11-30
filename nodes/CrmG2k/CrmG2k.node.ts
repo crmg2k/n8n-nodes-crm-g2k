@@ -87,73 +87,47 @@ const codigoCliente = (resource: string, operation: string[]): INodeProperties =
 	displayOptions: en(resource, operation),
 });
 
+const UPSERT = 'Create a new record, or update the current one if it already exists (upsert)';
+
+/** The operations of one resource (the first is Create or Update), with the resource named in each action. */
+const operacionesDe = (
+	resource: string,
+	opciones: Array<{ name: string; value: string; description: string; action: string }>,
+): INodeProperties => ({
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: [resource] } },
+	options: opciones,
+	default: 'upsert',
+});
+
+const crear = (cosa: string) => ({ name: 'Create or Update', value: 'upsert', description: UPSERT, action: `Create or update ${cosa}` });
+const borrar = (cosa: string) => ({
+	name: 'Delete',
+	value: 'delete',
+	description: `Remove the ${cosa} from the CRM`,
+	action: `Delete ${cosa}`,
+});
+
 const operaciones: INodeProperties[] = [
-	{
-		displayName: 'Operation',
-		name: 'operation',
-		type: 'options',
-		noDataExpression: true,
-		displayOptions: { show: { resource: ['company'] } },
-		options: [
-			{
-				name: 'Create or Update',
-				value: 'upsert',
-				description: 'Create a new record, or update the current one if it already exists (upsert)',
-				action: 'Create or update company',
-			},
-			{
-				name: 'Get',
-				value: 'get',
-				description: 'Retrieve a company with its addresses and contacts',
-				action: 'Get company',
-			},
-			{
-				name: 'Get Many',
-				value: 'getAll',
-				description: 'Retrieve a list of companies, by name, tax ID or changes',
-				action: 'Get many companies',
-			},
-		],
-		default: 'upsert',
-	},
-	{
-		displayName: 'Operation',
-		name: 'operation',
-		type: 'options',
-		noDataExpression: true,
-		displayOptions: { show: { resource: ['ticket', 'erpCustomer', 'erpWorkOrder'] } },
-		options: [
-			{
-				name: 'Create or Update',
-				value: 'upsert',
-				description: 'Create a new record, or update the current one if it already exists (upsert)',
-				action: 'Create or update record',
-			},
-		],
-		default: 'upsert',
-	},
-	{
-		displayName: 'Operation',
-		name: 'operation',
-		type: 'options',
-		noDataExpression: true,
-		displayOptions: { show: { resource: ['erpSalesDocument', 'erpReceivable', 'erpProduct'] } },
-		options: [
-			{
-				name: 'Create or Update',
-				value: 'upsert',
-				description: 'Create a new record, or update the current one if it already exists (upsert)',
-				action: 'Create or update record',
-			},
-			{
-				name: 'Delete',
-				value: 'delete',
-				description: 'Remove the record from the CRM',
-				action: 'Delete record',
-			},
-		],
-		default: 'upsert',
-	},
+	operacionesDe('company', [
+		crear('company'),
+		{ name: 'Get', value: 'get', description: 'Retrieve a company with its addresses and contacts', action: 'Get company' },
+		{
+			name: 'Get Many',
+			value: 'getAll',
+			description: 'Retrieve a list of companies, by name, tax ID or changes',
+			action: 'Get many companies',
+		},
+	]),
+	operacionesDe('ticket', [crear('ticket')]),
+	operacionesDe('erpCustomer', [crear('ERP customer')]),
+	operacionesDe('erpSalesDocument', [crear('ERP sales document'), borrar('ERP sales document')]),
+	operacionesDe('erpReceivable', [crear('ERP receivable'), borrar('ERP receivable')]),
+	operacionesDe('erpProduct', [crear('ERP product'), borrar('ERP product')]),
+	operacionesDe('erpWorkOrder', [crear('ERP work order')]),
 	{
 		displayName: 'Operation',
 		name: 'operation',
@@ -161,12 +135,7 @@ const operaciones: INodeProperties[] = [
 		noDataExpression: true,
 		displayOptions: { show: { resource: ['erpFile'] } },
 		options: [
-			{
-				name: 'Upload',
-				value: 'upload',
-				description: 'Upload a file for a customer or a quote',
-				action: 'Upload file',
-			},
+			{ name: 'Upload', value: 'upload', description: 'Upload a file for a customer or a quote', action: 'Upload ERP file' },
 		],
 		default: 'upload',
 	},
