@@ -31,7 +31,7 @@
     "lint": "n8n-node lint",
     "lint:fix": "n8n-node lint --fix",
     "test": "npm run build && node --test test/nodos.test.js",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "tsc && node -e \"const fs=require('fs');for(const d of ['CrmG2k','CrmG2kTrigger'])fs.cpSync('nodes/'+d+'/crmg2k.svg','dist/nodes/'+d+'/crmg2k.svg')\""
   },
   "files": [
     "dist"
