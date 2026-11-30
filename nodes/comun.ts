@@ -4,6 +4,7 @@ import type {
 	IExecuteFunctions,
 	IHookFunctions,
 	IHttpRequestMethods,
+	ILoadOptionsFunctions,
 } from 'n8n-workflow';
 
 export const CREDENCIAL = 'crmG2kApi';
@@ -41,7 +42,7 @@ interface Respuesta {
 
 /** One call to the CRM API; on an error response, throws its message. */
 export async function pedir<T = unknown>(
-	fn: IExecuteFunctions | IHookFunctions,
+	fn: IExecuteFunctions | IHookFunctions | ILoadOptionsFunctions,
 	metodo: IHttpRequestMethods,
 	ruta: string,
 	cuerpo?: IDataObject | IDataObject[],

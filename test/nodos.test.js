@@ -1,5 +1,5 @@
-// Los nodos de n8n, compilados, contra un CRM de pruebas (un servidor local con la forma de la API): el disparador se suscribe
-// y se da de baja, lo que llega sale como el tercero, y la acción crea, busca y dice los errores de la fila.
+// The compiled n8n nodes against a fake CRM (a local server shaped like the API): the trigger subscribes and unsubscribes,
+// what arrives comes out as the record, and the node sends each resource to its route and reports the row errors.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
@@ -70,8 +70,10 @@ before(async () => {
         return ok({
           filas: [{ fila: 1, resultado: "nuevo", tercero: 512, errores: [] }],
         });
-      if (req.method === "GET" && req.url.startsWith("/api/v1/terceros"))
-        return ok([{ id: 512, nif: "B12345674" }]);
+      const empresa = { id: 512, nif: "B12345674", nombre_r_social: "Talleres Levante", tipo_razon: "S" };
+      if (req.method === "GET" && req.url === "/api/v1/terceros/512")
+        return ok({ ...empresa, notas: "", personas: [], direcciones: [] });
+      if (req.method === "GET" && req.url.startsWith("/api/v1/terceros")) return ok([empresa]);
       res.statusCode = 404;
       res.end(JSON.stringify({ ok: false, error: { mensaje: "No existe" } }));
     });
@@ -180,47 +182,73 @@ test("lo que llega del CRM sale como el tercero, con el suceso", async () => {
   ]);
 });
 
-test("la acción crea o actualiza, busca por NIF y dice el error de la fila", async () => {
+test("Company: create or update with its additional fields, and the row's error", async () => {
   peticiones = [];
   const n = new CrmG2k();
   const [[creado]] = await n.execute.call(
     contexto({
-      operacion: "guardar",
-      id_externo: "H-1",
-      nombre_r_social: "Talleres Levante",
+      resource: "company",
+      operation: "upsert",
+      yourSystemId: "H-1",
+      legalName: "Talleres Levante",
+      additionalFields: { poblacion: "Valencia", email: "" },
     }),
   );
   assert.equal(creado.json.tercero, 512);
+  assert.equal(peticiones[0].ruta, "/api/v1/terceros");
   assert.deepEqual(peticiones[0].cuerpo, [
-    { id_externo: "H-1", nombre_r_social: "Talleres Levante" },
+    { id_externo: "H-1", nombre_r_social: "Talleres Levante", poblacion: "Valencia" },
   ]);
-  const [lista] = await n.execute.call(
-    contexto({ operacion: "buscar", nifBuscado: "B12345674" }),
-  );
-  assert.equal(lista[0].json.id, 512);
-  assert.match(peticiones.at(-1).ruta, /nif=B12345674/);
   await assert.rejects(
-    n.execute.call(contexto({ operacion: "guardar", telefono01: "600" })),
+    n.execute.call(
+      contexto({ resource: "company", operation: "upsert", additionalFields: { telefono01: "600" } }),
+    ),
     /Falta el NIF o el nombre/,
   );
 });
 
-test("la factura del ERP va con sus líneas y su fecha; el cobro, pagado; quitar manda solo su código", async () => {
+test("Company: get many by tax ID, simplified; get one from the list or by ID", async () => {
+  peticiones = [];
+  const n = new CrmG2k();
+  const [lista] = await n.execute.call(
+    contexto({ resource: "company", operation: "getAll", filters: { nif: "B12345674" }, limit: 10 }),
+  );
+  assert.deepEqual(lista[0].json, { id: 512, nif: "B12345674", nombre_r_social: "Talleres Levante" });
+  assert.match(peticiones[0].ruta, /nif=B12345674/);
+  assert.match(peticiones[0].ruta, /por_pagina=10/);
+  const [[uno]] = await n.execute.call(
+    contexto({ resource: "company", operation: "get", companyId: { __rl: true, mode: "list", value: "512" } }),
+  );
+  assert.equal(peticiones.at(-1).ruta, "/api/v1/terceros/512");
+  assert.deepEqual(Object.keys(uno.json).sort(), ["id", "nif", "nombre_r_social", "notas"]);
+  const [[crudo]] = await n.execute.call(
+    contexto({ resource: "company", operation: "get", companyId: "512", simplify: false }),
+  );
+  assert.ok(crudo.json.personas);
+});
+
+test("the company list for the resource locator searches by name", async () => {
+  peticiones = [];
+  const n = new CrmG2k();
+  const r = await n.methods.listSearch.buscarEmpresas.call(contexto(), "Levante");
+  assert.deepEqual(r.results, [{ name: "Talleres Levante (B12345674)", value: "512" }]);
+  assert.match(peticiones[0].ruta, /q=Levante/);
+});
+
+test("ERP Sales Document: an invoice with its line items and date; delete sends only its code", async () => {
   peticiones = [];
   const n = new CrmG2k();
   const [[f]] = await n.execute.call(
     contexto({
-      operacion: "factura",
-      codigoDocumento: "FV-12",
-      codigoCliente: "C-7",
-      fecha: "2026-11-20T00:00:00",
-      numeroFactura: "FV-2026-0012",
-      total: 1210,
-      lineas: {
-        linea: [
-          { articulo: "A1", titulo: "Tornillos", unidades: 2, base: 1000 },
-        ],
-      },
+      resource: "erpSalesDocument",
+      operation: "upsert",
+      documentType: "facturas",
+      code: "FV-12",
+      customerCode: "C-7",
+      date: "2026-11-20T00:00:00",
+      number: "FV-2026-0012",
+      additionalFields: { total: 1210, origen: "AL-1", origenTipo: "albaran" },
+      lineItems: { lineItem: [{ articulo: "A1", titulo: "Tornillos", unidades: 2, base: 1000 }] },
     }),
   );
   assert.equal(f.json.resultado, "nuevo");
@@ -235,133 +263,103 @@ test("la factura del ERP va con sus líneas y su fecha; el cobro, pagado; quitar
         fecha: "2026-11-20",
         numero: "FV-2026-0012",
         total: 1210,
-        lineas: [
-          { articulo: "A1", titulo: "Tornillos", unidades: 2, base: 1000 },
-        ],
+        origenes: [{ tipo: "albaran", codigo: "AL-1" }],
+        lineas: [{ articulo: "A1", titulo: "Tornillos", unidades: 2, base: 1000 }],
       },
     ],
   });
-  await n.execute.call(
+  const [[q]] = await n.execute.call(
     contexto({
-      operacion: "cobro",
-      codigoDocumento: "R-1",
-      numeroDeCliente: 7,
-      vencimiento: "2026-12-20",
-      importe: 50,
-      pagado: true,
+      resource: "erpSalesDocument",
+      operation: "upsert",
+      documentType: "ofertas",
+      code: "OF-1",
+      date: "2026-11-02",
+      number: "P-7",
+      additionalFields: { cliente: 7, su_referencia: "Obra" },
     }),
   );
+  assert.equal(q.json.resultado, "nuevo");
+  assert.equal(peticiones[1].ruta, "/api/v1/ofertas");
   assert.deepEqual(peticiones[1].cuerpo, [
-    {
-      codigo: "R-1",
-      cliente: 7,
-      vencimiento: "2026-12-20",
-      importe: 50,
-      pagado: "si",
-    },
+    { codigo: "OF-1", fecha: "2026-11-02", numero: "P-7", cliente: 7, su_referencia: "Obra" },
   ]);
-  await n.execute.call(
-    contexto({ operacion: "factura", codigoDocumento: "FV-12", quitar: true }),
+  const [[borrado]] = await n.execute.call(
+    contexto({ resource: "erpSalesDocument", operation: "delete", documentType: "facturas", code: "FV-12" }),
   );
+  assert.deepEqual(borrado.json, { deleted: true });
   assert.deepEqual(peticiones[2].cuerpo, [{ codigo: "FV-12", baja: "si" }]);
 });
 
-test("el artículo del ERP va con sus agrupaciones; el cliente, también con las suyas", async () => {
+test("ERP Receivable: paid, with its due date; delete", async () => {
   peticiones = [];
   const n = new CrmG2k();
   await n.execute.call(
     contexto({
-      operacion: "articulo",
-      articulo: "A1",
-      tituloArticulo: "Tornillos",
-      agrupaciones: "FER, TOR",
+      resource: "erpReceivable",
+      operation: "upsert",
+      code: "R-1",
+      dueDate: "2026-12-20",
+      amount: 50,
+      paid: true,
+      additionalFields: { cliente: 7, devuelto: true },
     }),
   );
+  assert.equal(peticiones[0].ruta, "/api/v1/cobros");
   assert.deepEqual(peticiones[0].cuerpo, [
-    { articulo: "A1", titulo: "Tornillos", agrupaciones: "FER, TOR" },
+    { codigo: "R-1", cliente: 7, vencimiento: "2026-12-20", importe: 50, pagado: "si", devuelto: "si" },
   ]);
+  await n.execute.call(contexto({ resource: "erpReceivable", operation: "delete", code: "R-1" }));
+  assert.deepEqual(peticiones[1].cuerpo, [{ codigo: "R-1", baja: "si" }]);
+});
+
+test("ERP Product goes with its groups; ERP Customer too, with its company", async () => {
+  peticiones = [];
+  const n = new CrmG2k();
+  await n.execute.call(
+    contexto({
+      resource: "erpProduct",
+      operation: "upsert",
+      productCode: "A1",
+      additionalFields: { titulo: "Tornillos", agrupaciones: "FER, TOR" },
+    }),
+  );
   assert.equal(peticiones[0].ruta, "/api/v1/articulos");
+  assert.deepEqual(peticiones[0].cuerpo, [{ articulo: "A1", titulo: "Tornillos", agrupaciones: "FER, TOR" }]);
   await n.execute.call(
-    contexto({ operacion: "cliente", codigo: "C-7", agrupaciones: "VIP" }),
+    contexto({
+      resource: "erpCustomer",
+      operation: "upsert",
+      companyId: { __rl: true, mode: "id", value: "512" },
+      customerCode: "C-7",
+      additionalFields: { agrupaciones: "VIP", forma_pago: "TR" },
+    }),
   );
-  assert.deepEqual(peticiones[1].cuerpo, [
-    { codigo: "C-7", agrupaciones: "VIP" },
-  ]);
+  assert.equal(peticiones[1].ruta, "/api/v1/clientes");
+  assert.deepEqual(peticiones[1].cuerpo, [{ tercero: 512, codigo: "C-7", agrupaciones: "VIP", forma_pago: "TR" }]);
+  await n.execute.call(contexto({ resource: "erpProduct", operation: "delete", productCode: "A1" }));
+  assert.deepEqual(peticiones[2].cuerpo, [{ articulo: "A1", baja: "si" }]);
 });
 
-test("una oferta va a su ruta, con su referencia; una factura, con el albarán del que sale", async () => {
+test("ERP Work Order and ERP File go to their routes; the file in base64 with its name", async () => {
   peticiones = [];
   const n = new CrmG2k();
   await n.execute.call(
     contexto({
-      operacion: "factura",
-      documento: "ofertas",
-      codigoDocumento: "OF-1",
-      numeroDeCliente: 7,
-      fecha: "2026-11-02",
-      numeroFactura: "P-7",
-      suReferencia: "Obra",
-    }),
-  );
-  assert.equal(peticiones[0].ruta, "/api/v1/ofertas");
-  assert.deepEqual(peticiones[0].cuerpo, [
-    {
-      codigo: "OF-1",
-      cliente: 7,
-      fecha: "2026-11-02",
-      numero: "P-7",
-      su_referencia: "Obra",
-    },
-  ]);
-  await n.execute.call(
-    contexto({
-      operacion: "factura",
-      codigoDocumento: "F-1",
-      numeroDeCliente: 7,
-      fecha: "2026-11-03",
-      numeroFactura: "1",
-      origen: "AL-1",
-      origenDocumento: "albaran",
-    }),
-  );
-  assert.equal(peticiones[1].ruta, "/api/v1/facturas");
-  assert.deepEqual(peticiones[1].cuerpo[0].origenes, [
-    { tipo: "albaran", codigo: "AL-1" },
-  ]);
-});
-
-test("el parte va a su ruta; el archivo va en base64 con su nombre", async () => {
-  peticiones = [];
-  const n = new CrmG2k();
-  await n.execute.call(
-    contexto({
-      operacion: "parte",
-      codigoParte: "PT-1",
-      clienteParte: "C-7",
-      fechaParte: "2026-11-10T09:00:00",
-      tituloParte: "Revisión",
-      minutosParte: 45,
-      resueltoParte: true,
+      resource: "erpWorkOrder",
+      operation: "upsert",
+      code: "PT-1",
+      customerCode: "C-7",
+      date: "2026-11-10T09:00:00",
+      additionalFields: { titulo: "Revisión", minutos: 45, resuelto: true },
     }),
   );
   assert.equal(peticiones[0].ruta, "/api/v1/partes");
   assert.deepEqual(peticiones[0].cuerpo, [
-    {
-      codigo: "PT-1",
-      codigo_cliente: "C-7",
-      titulo: "Revisión",
-      fecha: "2026-11-10",
-      minutos: 45,
-      resuelto: "si",
-    },
+    { codigo: "PT-1", codigo_cliente: "C-7", fecha: "2026-11-10", titulo: "Revisión", minutos: 45, resuelto: "si" },
   ]);
   await n.execute.call(
-    contexto({
-      operacion: "archivo",
-      codigoParte: "D-1",
-      deArchivo: "oferta",
-      ofertaArchivo: "OF-1",
-    }),
+    contexto({ resource: "erpFile", operation: "upload", code: "D-1", belongsTo: "oferta", quoteCode: "OF-1" }),
   );
   assert.equal(peticiones[1].ruta, "/api/v1/adjuntos");
   assert.deepEqual(peticiones[1].cuerpo, [
@@ -375,19 +373,18 @@ test("el parte va a su ruta; el archivo va en base64 con su nombre", async () =>
   ]);
 });
 
-test("la incidencia manda solo lo que llega", async () => {
+test("Ticket: sends only what is filled in", async () => {
   peticiones = [];
   const n = new CrmG2k();
   await n.execute.call(
     contexto({
-      operacion: "incidencia",
-      codigoIncidencia: "INC-1",
-      terceroIncidencia: 512,
-      estadoIncidencia: "cerrada",
+      resource: "ticket",
+      operation: "upsert",
+      ticketCode: "INC-1",
+      companyId: { __rl: true, mode: "list", value: "512" },
+      additionalFields: { estado: "cerrada" },
     }),
   );
   assert.equal(peticiones[0].ruta, "/api/v1/incidencias");
-  assert.deepEqual(peticiones[0].cuerpo, [
-    { codigo: "INC-1", tercero: 512, estado: "cerrada" },
-  ]);
+  assert.deepEqual(peticiones[0].cuerpo, [{ codigo: "INC-1", tercero: 512, estado: "cerrada" }]);
 });

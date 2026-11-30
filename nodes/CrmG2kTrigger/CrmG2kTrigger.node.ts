@@ -23,7 +23,7 @@ export class CrmG2kTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'CRM G2K Trigger',
 		name: 'crmG2kTrigger',
-		icon: 'file:crmg2k.svg',
+		icon: { light: 'file:crmg2k.svg', dark: 'file:crmg2k.dark.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["sucesos"].join(", ")}}',

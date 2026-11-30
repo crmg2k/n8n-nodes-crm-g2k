@@ -12,7 +12,10 @@ export class CrmG2kApi implements ICredentialType {
 
 	displayName = 'CRM G2K API';
 
-	icon = 'file:../nodes/CrmG2k/crmg2k.svg' as const;
+	icon = {
+		light: 'file:../nodes/CrmG2k/crmg2k.svg',
+		dark: 'file:../nodes/CrmG2k/crmg2k.dark.svg',
+	} as const;
 
 	documentationUrl = 'https://github.com/crmg2k/n8n-nodes-crm-g2k#credentials';
 

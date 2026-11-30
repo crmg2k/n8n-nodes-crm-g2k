@@ -26,20 +26,22 @@ The key is sent as `Authorization: Bearer …` on every call. n8n checks it when
 
 ## Operations
 
-The **CRM G2K** node:
+The **CRM G2K** node, by resource:
 
-| Operation | What it does |
-| --- | --- |
-| Create or Update Company | Creates a company or updates it. It is matched by **Your System ID** (your customer code), then by tax ID, then by name, with the same rules as the CRM import. |
-| Find Companies | Finds companies by tax ID or by name (or part of it). |
-| Get Company | Gets one company by its ID in the CRM. |
-| Create or Update Ticket | Creates a support ticket or updates it (subject, description, status, resolution), by its code in your system. |
-| Create or Update ERP Customer | Marks a company as a customer in your ERP, with its customer code, groups, payment method, price list and credit limit. |
-| Create or Update ERP Sales Document | Sends an invoice, delivery note, sales order or quote from your ERP, with its line items and the document it comes from. It can also remove it. |
-| Create or Update ERP Receivable | Sends a receivable from your ERP: due date, amount, paid or returned. It can also remove it. |
-| Create or Update ERP Product | Sends a product with its groups, used by the CRM's automatic classifications. It can also remove it. |
-| Create or Update ERP Work Order | Sends a work order (date, title, minutes, resolved) for a customer. |
-| Upload ERP File | Uploads a file from the item's binary field for a customer or a quote (up to 20 MB). |
+| Resource | Operations | What it does |
+| --- | --- | --- |
+| Company | Create or Update, Get, Get Many | Creates a company or updates it: it is matched by **Your System ID** (your customer code), then by tax ID, then by name, with the same rules as the CRM import. Get returns it with its addresses and contacts; Get Many filters by name, tax ID or changes since a date. |
+| Ticket | Create or Update | A support ticket (subject, description, status, resolution), by its code in your system. |
+| ERP Customer | Create or Update | Marks a company as a customer in your ERP, with its customer code, groups, payment method, price list and credit limit. |
+| ERP Sales Document | Create or Update, Delete | An invoice, delivery note, sales order or quote from your ERP, with its line items and the document it comes from. |
+| ERP Receivable | Create or Update, Delete | A receivable from your ERP: due date, amount, paid or returned. |
+| ERP Product | Create or Update, Delete | A product with its groups, used by the CRM's automatic classifications. |
+| ERP Work Order | Create or Update | A work order (date, title, minutes, resolved) for a customer. |
+| ERP File | Upload | A file from the item's binary field, for a customer or a quote (up to 20 MB). |
+
+The ERP resources are for an ERP that is not G2K's: with G2K ERP, the CRM already reads it directly.
+
+The company can be chosen from a searchable list or by its ID. **Get** and **Get Many** return a simplified company by default; turn off **Simplify** for all its data. **Delete** returns `{ "deleted": true }`.
 
 When a row cannot be saved, the node fails with the CRM's reason. With **Continue On Fail**, the item carries an `error` field instead. The CRM's messages are in Spanish.
 
@@ -80,6 +82,7 @@ npm test
 
 ## Version history
 
+- **0.2.0:** resource and operation structure, as in n8n's own nodes: Delete operations, Additional Fields, company list search, Get Many with Return All and Simplify, and the CRM G2K globe icon.
 - **0.1.1:** first version published from GitHub Actions, with a provenance statement.
 - **0.1.0:** first version.
 

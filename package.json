@@ -27,11 +27,11 @@
     "node": ">=20.15"
   },
   "scripts": {
-    "build": "tsc && node -e \"const fs=require('fs');for(const d of ['CrmG2k','CrmG2kTrigger'])fs.cpSync('nodes/'+d+'/crmg2k.svg','dist/nodes/'+d+'/crmg2k.svg')\"",
+    "build": "tsc && node -e \"const fs=require('fs');for(const d of ['CrmG2k','CrmG2kTrigger'])for(const f of fs.readdirSync('nodes/'+d))if(f.endsWith('.svg'))fs.cpSync('nodes/'+d+'/'+f,'dist/nodes/'+d+'/'+f)\"",
     "lint": "n8n-node lint",
     "lint:fix": "n8n-node lint --fix",
     "test": "npm run build && node --test test/nodos.test.js",
-    "prepublishOnly": "tsc && node -e \"const fs=require('fs');for(const d of ['CrmG2k','CrmG2kTrigger'])fs.cpSync('nodes/'+d+'/crmg2k.svg','dist/nodes/'+d+'/crmg2k.svg')\""
+    "prepublishOnly": "tsc && node -e \"const fs=require('fs');for(const d of ['CrmG2k','CrmG2kTrigger'])for(const f of fs.readdirSync('nodes/'+d))if(f.endsWith('.svg'))fs.cpSync('nodes/'+d+'/'+f,'dist/nodes/'+d+'/'+f)\""
   },
   "files": [
     "dist"
